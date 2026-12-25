@@ -88,8 +88,13 @@ namespace ConsoleSnowSim {
 
             for (int i = 0; i < buffer.Length; i++) {
                 if (i == RoundYPos * width + RoundXPos) {
-                    var test = (layer + 6) * 10;
-                    buffer = buffer.Remove(i, 1).Insert(i, "\x1b[38;2;" + test + ";" + test + ";" + test + "m" + FlakeModels[Weight]);
+                    buffer = buffer.Remove(i, 1).Insert(i, FlakeModels[Weight]+"");
+
+                    // OLd color shit. Test is a vague  brightness value between 0-255. 
+                    // Esentually sets shades of gray based on layer.
+                    //var test = (layer + 6) * 10;\
+                    // Actual ascii escape needed for the RGB. This uses space in a striing, but no space in the terminal
+                    // "\x1b[38;2;" + test + ";" + test + ";" + test + "m" 
                     break;
                 }
             }
