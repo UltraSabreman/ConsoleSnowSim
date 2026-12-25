@@ -298,6 +298,7 @@ namespace ConsoleSnowSim {
 
     class Program {
         static void Main() { 
+            Console.Clear();
             Console.OutputEncoding = Encoding.UTF8;
             Console.CursorVisible = false;
 
