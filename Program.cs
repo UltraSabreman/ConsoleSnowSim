@@ -11,16 +11,15 @@ using System.Text;
 namespace ConsoleSnowSim {
     class Program {
         static void Main() { 
-            Console.Clear();
             Console.OutputEncoding = Encoding.UTF8;
             Console.CursorVisible = false;
 
-            SnowPile pile = new();
+            //SnowPile pile = new();
             //List<SnowPile> piles = new();
             List<Snowflake> flakes = new();
             Random rng = new();
             Snowflake tempFlake = null;
-            int maxFlakes = Console.BufferWidth;
+            int maxFlakes = Terminal.ScreenWidth;
 
             /*for (int i = 1; i < 6; i++){
                 piles.Add(new SnowPile(i));
@@ -29,17 +28,17 @@ namespace ConsoleSnowSim {
             //generate 100 random flakes in layer order so the top-most layer is always "drawn" on top.
             //This is split evenly into the five layers because RNG isn't super reliable.
             for (int i = 0; i < maxFlakes; i++) {
-                //tempFlake = new Snowflake(i, 0, (short)(i % 20), i%(Snowflake.FlakeModels.Length));
-                var t = i % 20;
+                tempFlake = new Snowflake(i, 0, (short)(i % 20), i%(Snowflake.FlakeModels.Length));
+                //var t = i % 20;
                
-                tempFlake = new Snowflake(-1, -1, (short)(t), -1);
+                //tempFlake = new Snowflake(-1, -1, (short)(t), -1);
                 //tempFlake.Display();
 
                 //Hook into each flakes "reach bottom" event so we can add them to the snow pile.
-                tempFlake.ReachedBottom += (o, e) => {
+                /*tempFlake.ReachedBottom += (o, e) => {
                     //piles[i%5].AddFlake(o as Snowflake);
                     pile.AddFlake(o as Snowflake);
-                };
+                };*/
 
                 flakes.Add(tempFlake);
             }
@@ -56,16 +55,7 @@ namespace ConsoleSnowSim {
             //Here we use the io exceptions to our advantage to resize our snow pile lists and refresh the screen.
             while (true) {     
                 try {
-                    //Set the buffer contents to a full blank screen.
-                    string screenBuffer = "";
-                    string screenLine = "";
-                    for (int i = 0; i < Console.WindowWidth - 1; i++)
-                        screenLine += " ";
-                    screenLine += "\n";
-
-                    for (int i = 0; i < Console.WindowHeight - 1; i++)
-                        screenBuffer += screenLine;
-                    
+                   
                     //if we don't have wind, have a chance to make wind
                     if (wind == 0) {
                         if (rng.Next(0, 100) == 99) {
@@ -104,8 +94,8 @@ namespace ConsoleSnowSim {
                         //Since it takes 4 flakes to make one block this seems to keep up fairly well on a standard console screen.
                         //Though I haven't ran this long enough to fully test it, nor do I intend to.
 
-                        if (tick % 2 == 0)
-                            pile.Melt();
+                        //if (tick % 2 == 0)
+                        //    pile.Melt();
 
                         //pile.Display(screenBuffer);
                    // }
@@ -116,21 +106,20 @@ namespace ConsoleSnowSim {
                             double tempDepth = pile.DepthAtFlake(flake);
                             if (tempDepth < depth)
                                 depth = tempDepth;
-                        }
-                        flake.Tick(wind, depth);*/
-                        flake.Tick(wind, pile.DepthAtFlake(flake));
-                        flake.Display(ref screenBuffer);
+                        }*/
+                        flake.Tick(wind, 1.0);
+                        //flake.Tick(wind, pile.DepthAtFlake(flake));
+                        flake.Buffer();
                     }
-
-                    Console.SetCursorPosition(0, 0);
-                    Console.Write(screenBuffer);
+                    Terminal.Clear();
+                    Terminal.Display();
                     tick++;
                     System.Threading.Thread.Sleep(50); 
                 } catch (ArgumentOutOfRangeException) {
-                    Console.Clear();
-                    Console.CursorVisible = false;
+                    //Console.Clear();
+                    //Console.CursorVisible = true;
                     //foreach (SnowPile pile in piles)
-                        pile.UpdateScreenSize();
+                        //pile.UpdateScreenSize();
                 }
             }
         }

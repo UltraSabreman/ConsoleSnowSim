@@ -2,18 +2,31 @@ using System;
 using System.Collections.Generic;
 
 namespace ConsoleSnowSim {
-    class Terminal {
-        private DateTime lastChecked = new DateTime();
-        private int checkIntervalS = 1;
+    static class Terminal {
+        static private DateTime lastChecked = new();
+        static private int checkIntervalS = 1;
 
-        private int screenWidth = 0;
-        private int screenHeight = 0;
+        static private int screenWidth = 0;
+        static private int screenHeight = 0;
 
-        private List<List<int>> flakeBuffer = new List<List<int>>();
+        static public int ScreenWidth {
+            get {
+                UpdateScreeSize(); 
+                return screenWidth; 
+            }
+        }
 
-        public void Treminal() {
-            GetScreenWidth();
-            GetScreenHeight();
+        static public int ScreenHeight {
+            get {
+                UpdateScreeSize(); 
+                return screenHeight; 
+            }
+        }
+
+        static private List<List<int>> flakeBuffer = new List<List<int>>();
+
+        static Terminal() {
+            UpdateScreeSize();
             Clear();
 
             for (int y = 0; y < screenHeight - 1; y++) {
@@ -24,58 +37,56 @@ namespace ConsoleSnowSim {
             
         }
 
-        public int GetScreenWidth() {
-            DateTime now = new DateTime();
-            if ((lastChecked - now).Seconds > checkIntervalS) {
+        static private void UpdateScreeSize() {
+            DateTime now = DateTime.Now;
+            if ((now - lastChecked).TotalSeconds > checkIntervalS) {
                 lastChecked = now;
-                screenWidth = Console.WindowWidth;
-                //This will crash if the terminal has zero lines. 
-                if (screenWidth < flakeBuffer[0].Capacity) {
-                    for (int i = 0; i < flakeBuffer.Capacity; i++)
-                        flakeBuffer[i].RemoveAt(screenWidth - 1);
-                } else if (screenWidth > flakeBuffer[0].Capacity) {
-                    for (int i = 0; i < flakeBuffer.Capacity; i++)
-                        for (int x = flakeBuffer[i].Capacity; x < screenWidth; x++)
-                            flakeBuffer[i].Add(0);
+                if (screenHeight != Console.WindowHeight) {
+                    screenHeight = Console.WindowHeight;
+                    //TODO optimize a bit
+                    //This will crash if the terminal has zero lines. 
+                    if (screenHeight < flakeBuffer.Count) {
+                        flakeBuffer.RemoveAt(screenHeight - 1);
+                    } else if (screenHeight > flakeBuffer.Count) {
+                        for (int i = flakeBuffer.Count; i < screenHeight; i++)
+                            flakeBuffer.Add(new List<int>(screenWidth));
+                    }
+                }
+                if (screenWidth != Console.WindowWidth) {
+                    screenWidth = Console.WindowWidth;
+                    if (screenWidth < flakeBuffer[0].Count) {
+                        for (int i = 0; i < flakeBuffer.Count; i++)
+                            flakeBuffer[i].RemoveAt(screenWidth - 1);
+                    } else if (screenWidth > flakeBuffer[0].Count) {
+                        for (int i = 0; i < flakeBuffer.Count; i++)
+                            for (int x = flakeBuffer[i].Count; x < screenWidth; x++)
+                                flakeBuffer[i].Add(-1);
+                    }
                 }
             }
-            return screenWidth;
         }
 
-        public int GetScreenHeight() {
-            DateTime now = new DateTime();
-            if ((lastChecked - now).Seconds > checkIntervalS) {
-                lastChecked = now;
-                screenHeight = Console.WindowHeight;
-                if (screenHeight < flakeBuffer.Capacity) {
-                    flakeBuffer.RemoveAt(screenHeight - 1);
-                } else if (screenHeight > flakeBuffer.Capacity) {
-                    for (int i = flakeBuffer.Capacity; i < screenHeight; i++)
-                        flakeBuffer.Add(new List<int>(screenWidth));
-                }
-            }
-            return screenHeight;
-        }
-
-        public void Clear() {
+        static public void Clear() {
             Console.Clear();
             Console.SetCursorPosition(0, 0);
         }
 
-        public void BufferFlakeAt(int x, int y, int flakeWeight) {
+        static public void BufferFlakeAt(int x, int y, int flakeWeight) {
             flakeBuffer[y][x] = flakeWeight;
         }
 
-        public void Display() {
-            Clear();
+        static public void Display() {
+            //Clear();
             string stringBuffer = "";
 
-            for (int y = 0; y < screenWidth; y++) {
-                for (int x = 0; x < screenHeight; x++) {
+            for (int y = 0; y < ScreenHeight; y++) {
+                for (int x = 0; x < ScreenWidth; x++) {
                     int flake = flakeBuffer[y][x];
 
-                    if (flake <= 0)
+                    if (flake < 0)
                         stringBuffer += " ";
+                        //TODO This shouldnt be model based, but layer based. Why not just track the flake objects?
+                        //MAke this into a manger class?
                     else if (flake <= Snowflake.FlakeModels.Length) {
                         int flakeColor = (flake + 6) * 10;
                         // Actual ascii escape needed for the RGB.
@@ -85,7 +96,7 @@ namespace ConsoleSnowSim {
                         stringBuffer += "?";
                     }
                 }
-                stringBuffer += "\n";
+                stringBuffer += y < ScreenHeight - 1 ? "\n" : "";
             }
 
             Console.Write(stringBuffer);
