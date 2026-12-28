@@ -1,12 +1,6 @@
 using System;
 using System.Collections.Generic;
 
-//TODO: Make snow piles multi-layer
-//TODO: Make some static variables to eliminate the "magic numbers" throughout the code. 
-//TODO: Cleanup Code
-//TODO: More efficent drawing?
-// Write all flakes and piles to string, then write string. 
-
 namespace ConsoleSnowSim {
     internal class SnowPile {
         private List<double> piles = new();
@@ -18,7 +12,7 @@ namespace ConsoleSnowSim {
         /// </summary>
         public SnowPile(int Layer=5) {
             pileLayer = Layer;
-            for (int i = 0; i < Terminal.ScreenWidth - 1; i++)
+            for (int i = 0; i < SimManager.ScreenWidth - 1; i++)
                 piles.Add(0);
 
             oldPiles = new List<double>(piles);
@@ -46,7 +40,7 @@ namespace ConsoleSnowSim {
             //Roll-off code. We don't want any one pile to build like a tower, so we distribute it if it gets too tall.
             //This code also wraps around the edges of the screen like everything else.
             int lPos = pos != 0 ? pos - 1 : piles.Count - 1;
-            int rPos = pos != Terminal.ScreenWidth - 2 ? pos + 1 : 0;
+            int rPos = pos != SimManager.ScreenWidth - 2 ? pos + 1 : 0;
 
             while (piles[pos] - piles[lPos] > 2) {
                 piles[lPos]++;

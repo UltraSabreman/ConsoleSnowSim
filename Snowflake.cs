@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 //TODO: Make snow piles multi-layer
 //TODO: Make some static variables to eliminate the "magic numbers" throughout the code. 
@@ -8,21 +9,13 @@ using System;
 
 namespace ConsoleSnowSim {
     class Snowflake {
-        public static readonly string FlakeModels = ".,*+%#";
-        private static readonly Random rng = new();
-        private static readonly short maxLayers = 20;
-        
-
-        private double layer = 1;
+        public static readonly string FlakeModels = ".,*+%#";      
+        private int layer = 1;
 
         private double xPos = 0;
         private double yPos = 0;
 
-        private double oldXPos = 0;
-        private double oldYPos = 0;
-
         private double depthAtFlake = 0;
-        private bool updateOldPos = true;
 
         /// <summary>
         /// Fired when the flake reaches the bottom of the screen.
@@ -32,21 +25,38 @@ namespace ConsoleSnowSim {
         /// <summary>
         /// Fluffiniess of the snowflake, based on the avaliable characters. 
         /// </summary>
-        public int Weight { set; get; } = 1;
+        public int Weight { set; get; } = 0;
+
+        public int Layer { get => layer; }
 
         //These are used by the console so i don't have to keep rounding values in code. This also keeps flakes on screen.
-        public int RoundXPos => (int)Math.Round(xPos) % (Terminal.ScreenWidth - 2);
-        public int RoundYPos => (int)Math.Round(yPos) % (Terminal.ScreenHeight - 1);
+        public int RoundXPos => (int)Math.Round(xPos) % (SimManager.ScreenWidth - 2);
+        public int RoundYPos => (int)Math.Round(yPos) % (SimManager.ScreenHeight - 1);
+
+        public char Model {
+            get => FlakeModels[Weight];
+        }
+
+        public string ColoredModelString {
+            get {
+                double layerColor = (double)((double)(SimManager.MaxLayers - layer) / SimManager.MaxLayers) * 255;
+                int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
+                // Actual ascii escape needed for the RGB.
+                string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
+                return colorSeq + Model;
+            }
+        }
 
         public double XPos {
-            set => xPos = value < 0 ? Terminal.ScreenWidth - 1 + value : value;
+            set => xPos = value < 0 ? SimManager.ScreenWidth - 1 + value : value;
             get => xPos;
         }
         public double YPos {
             set {
                 //if We reached the bottom, reset to the top.
-                if ((int)Math.Round(value) >= (Terminal.ScreenWidth - depthAtFlake)) {
-                    layer = (short)(rng.Next(10, 255) % maxLayers); //Reshuffle layer
+                if ((int)Math.Round(value) >= (SimManager.ScreenHeight - depthAtFlake)) {
+                    //TODO: remove comment
+                    //layer = (short)(rng.Next(10, 255) % maxLayers); //Reshuffle layer
                     ReachedBottom?.Invoke(this, EventArgs.Empty); //Trigger Bottom Event.
                     yPos = 0;
                 } else
@@ -62,28 +72,13 @@ namespace ConsoleSnowSim {
         /// <param name="y">Y Position</param>
         /// <param name="l">Layer, 1-3</param>
         /// <param name="w">Weight, 0-4</param>
-        public Snowflake(int x = -1, int y = -1, short l = -1, int w = -1) {
-            XPos = x == -1 ? rng.Next(0, Terminal.ScreenWidth - 1) : x;
-            YPos = y == -1 ? rng.Next(0, Terminal.ScreenHeight) : y;
-            layer = l == -1 ? (short)(rng.Next(10, 255) % maxLayers) : l;
-            Weight = w == -1 ? rng.Next(0, FlakeModels.Length) : w;
+        public Snowflake(int x = -1, int y = -1, int l = -1, int w = -1) {
+            XPos = x == -1 ? SimManager.RNG.Next(0, SimManager.ScreenWidth - 1) : x;
+            YPos = y == -1 ? SimManager.RNG.Next(0, SimManager.ScreenHeight) : y;
+            layer = l == -1 ? SimManager.RNG.Next(0, SimManager.MaxLayers) : l;
+            Weight = w == -1 ? SimManager.RNG.Next(0, FlakeModels.Length) : w;
         }
 
-        /// <summary>
-        /// Clear the last snowflake position
-        /// </summary>
-        private void UnBuffer() {
-            Terminal.BufferFlakeAt((int)oldXPos, (int)oldYPos, -1);
-
-            updateOldPos = true;
-        }
-
-        /// <summary>
-        /// Draw current snowflake position
-        /// </summary>
-        public void Buffer() {
-            Terminal.BufferFlakeAt(RoundXPos, RoundYPos, Weight);
-        }
 
         /// <summary>
         /// Update snowflake position
@@ -91,23 +86,10 @@ namespace ConsoleSnowSim {
         /// <param name="WindForce">Amount of wind to apply to x position</param>
         /// <param name="depth">The depth of the snow pile at in the current column</param>
         public void Tick(double WindForce = 0, double depth = 0) {
-            depthAtFlake = depth;
-            //Update old position before over-writing it so we can cleanly erase old snowflake
-            if (updateOldPos || oldXPos >= Terminal.ScreenWidth - 1) {
-                oldXPos = RoundXPos;
-                oldYPos = RoundYPos;
-                updateOldPos = false;
-            }
-
             double tickDescent = 1;
 
-            //Modify descent rate between 1 and 0.5 (0.5 for rear-most layer).
-            //Topmost layer will stay at almost 1, backmost at 0.5
-            if (layer != maxLayers) {
-                double layerSlowdown = 0.5 - (layer / maxLayers * 0.5);
-
-                tickDescent -= layerSlowdown;
-            }
+            double layerSlowdown = 0.5 - ((double)(SimManager.MaxLayers+1 - layer) / (SimManager.MaxLayers+1) * 0.5);
+            tickDescent -= layerSlowdown;
 
             //small slowdown for "fluffiness" 
             tickDescent -= 0.25 / (FlakeModels.Length - Weight);
@@ -115,12 +97,16 @@ namespace ConsoleSnowSim {
             YPos += tickDescent;
 
             //if we have wind, apply it. Less force for background layers, more force for fluffy snowflakes
-            if (WindForce != 0)
-                XPos += Math.Round(10 * (layer / maxLayers / 10)) + (0.5 / (Weight + 1));
+            if (WindForce != 0) {
+                double layerForce = (SimManager.MaxLayers+1 - (double)layer / SimManager.MaxLayers+1) * WindForce * 0.05;
+                double weightForce = (double)(Weight + 1) / (FlakeModels.Count() + 1) / 2 * WindForce ;
+                double magic = layerForce + weightForce;
+                XPos += magic;
+            }
 
             //Randomly shift the flake around one tile left or right to make it look more natural
-            if (rng.Next(0, 50) == 0)
-               XPos += rng.Next(0, 2) == 0 ? -1 : 1;
+            if (SimManager.RNG.Next(0, 50) == 0)
+               XPos += SimManager.RNG.Next(0, 2) == 0 ? -1 : 1;
         }
     }
 }
