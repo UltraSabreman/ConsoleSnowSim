@@ -4,7 +4,6 @@ using System.Text;
 
 namespace ConsoleSnowSim {
     static class SimManager {
-        
         static private DateTime lastChecked = new();
         static private DateTime lastDraw = new();
         static private DateTime lastTick = new();
@@ -20,6 +19,8 @@ namespace ConsoleSnowSim {
         static private double maxWind = 0;
         static private double windSpoolFactor = 0;
 
+        static private int maxPileHight = 0;
+
         private static readonly int maxLayers = 5;
 
 
@@ -34,9 +35,28 @@ namespace ConsoleSnowSim {
         static private List<Snowflake> flakes = new();
         static private List<SnowPile> piles = new();
 
-        static SimManager() {
+        static public void InitSimManager() {
             Console.Clear();
-            UpdateScreeSize();          
+            Console.OutputEncoding = Encoding.UTF8;
+            Console.CursorVisible = false;
+
+            UpdateScreeSize();
+
+            for (int i = 0; i < MaxLayers; i++)
+                piles.Add(new SnowPile(i));       
+
+            for (int i = 0; i < ScreenWidth; i++) {
+                //Snowflake tempFlake = new Snowflake(i, i%5, i%5, i%Snowflake.FlakeModels.Length);
+                Snowflake tempFlake = new Snowflake(-1, -1, i%MaxLayers, i%Snowflake.FlakeModels.Length);
+
+
+                //Hook into each flakes "reach bottom" event so we can add them to the snow pile.
+                tempFlake.ReachedBottom += (o, e) => {
+                    piles[i%MaxLayers].AddFlake(o as Snowflake);
+                };
+
+                AddFlake(tempFlake);
+            }
         }
 
         static private void UpdateScreeSize() {
@@ -65,6 +85,15 @@ namespace ConsoleSnowSim {
                 ComputeWind(); 
                 foreach (var flake in flakes)
                     flake.Tick(wind);
+
+                int maxHight = 0;
+                foreach (SnowPile pile in piles) {
+                    pile.MeltIfEnough();
+                    if (pile.MaxHeight > maxHight)
+                        maxHight = pile.MaxHeight;
+                }
+
+                maxPileHight = maxHight;
             }
         }
 
@@ -82,22 +111,24 @@ namespace ConsoleSnowSim {
                         grid[y, x] = flake;
                 }
 
-                StringBuilder stringBuffer = new StringBuilder("\x1b[H");   // cursor to top left
+                StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
+                        //TODO: render pilies on th same loop as the flakes
+
                         //checks if it's null, and creates a temp flake variable.
                         //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
                         if (grid[y, x] is { } flake) 
-                            stringBuffer.Append(flake.ColoredModelString);
+                            screenBuffer.Append(flake.ColoredModelString);
                         else
-                            stringBuffer.Append(' ');
+                            screenBuffer.Append(' ');
                     }
                     if (y < screenHeight - 1)
-                        stringBuffer.Append('\n');
+                        screenBuffer.Append('\n');
                 }
 
                 Console.Clear();
-                Console.Write(stringBuffer.ToString());
+                Console.Write(screenBuffer.ToString());
             }
         }
 

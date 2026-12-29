@@ -1,21 +1,24 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
+        public static readonly int FlakesBeforeMelt = 10;
         private List<double> piles = new();
-        private List<double> oldPiles;
         private readonly int pileLayer;
+        private int flakesAdded = 0;
+
+        private int maxIndex = 0;
+        public int MaxHeight { get; private set; }
 
         /// <summary>
         /// Creates a screen-sized pile with 0 snow
         /// </summary>
-        public SnowPile(int Layer=5) {
+        public SnowPile(int Layer = 0) {
             pileLayer = Layer;
             for (int i = 0; i < SimManager.ScreenWidth - 1; i++)
                 piles.Add(0);
-
-            oldPiles = new List<double>(piles);
         }
 
         /// <summary>
@@ -35,56 +38,71 @@ namespace ConsoleSnowSim {
             //The amount each flake fills up a slot is based on it's characters and the total amount of possible characters  
 
             //Devision by 4 is temporary untill multi-layered piles are in.
-            piles[pos] += ((double)toAdd.Weight / (double)Snowflake.FlakeModels.Length) /4;
+            piles[pos] += (double)toAdd.Weight / Snowflake.FlakeModels.Length /4;
 
             //Roll-off code. We don't want any one pile to build like a tower, so we distribute it if it gets too tall.
             //This code also wraps around the edges of the screen like everything else.
             int lPos = pos != 0 ? pos - 1 : piles.Count - 1;
             int rPos = pos != SimManager.ScreenWidth - 2 ? pos + 1 : 0;
 
-            while (piles[pos] - piles[lPos] > 2) {
-                piles[lPos]++;
-                piles[pos]--;
+            double ldif = piles[pos] - piles[lPos];
+            double rdif = piles[pos] - piles[rPos];
+
+            if (ldif > 2) {
+                piles[pos] -= ldif - 2;
+                piles[lPos] += ldif - 2;
+            }
+            if (rdif > 2) {
+                piles[pos] -= rdif - 2;
+                piles[pos] += rdif - 2;
             }
 
-            while (piles[pos] - piles[rPos] > 2) {
-                piles[rPos]++;
-                piles[pos]--;
+            flakesAdded ++;
+
+            if (piles[pos] > MaxHeight) {
+                MaxHeight = (int)Math.Ceiling(piles[pos]);
+                maxIndex = pos;
             }
         }
 
         /// <summary>
         /// Melts one layer from one pile randomly. Seems to keep up fairly well with a standard terminal size
         /// </summary>
-        public void Melt() {
-            int ind = new Random().Next(0, piles.Count);
+        public void Melt(int numToMelt = 1) {
+            int ind = SimManager.RNG.Next(0, piles.Count);
 
-            if (piles[ind] > 1)
-                piles[ind]--;
+            if (piles[ind] - numToMelt > 0)
+                piles[ind] -= numToMelt;
+            else 
+                piles[ind] = 0;
+
+            if (ind == maxIndex) {
+                int h = 0, mi = 0;
+                for (int i = 0 ; i < piles.Count; i++) {
+                    if (piles[i] > h) {
+                        h = (int)Math.Ceiling(piles[i]);
+                        mi = i;
+                    }
+                }
+                maxIndex = mi;
+                MaxHeight = h;
+            } 
         }
 
-        /// <summary>
-        /// Displays the snow layer.
-        /// </summary>
-        public void Display(string buffer) {
-            int xPos = 0;
-            Console.ForegroundColor = ConsoleColor.White;
+        public void MeltIfEnough(int numToMelt = 1) {
+            if (flakesAdded >= FlakesBeforeMelt)
+                Melt(numToMelt);
+        }
 
-            foreach (double pile in piles) {
-                //Fully erase the pile if it changed, ie was rolled-over
-                if (pile < oldPiles[xPos])
-                    DrawPile(xPos, true);
+        public StringBuilder BufferForDisplay() {
+            StringBuilder buffer = new();
 
-                //(Re)draw the pile of fully filled snow blocks (^1 == last array element)
-                int y = DrawPile(xPos);
-
-
-                DrawSmoothingLayer(y, xPos);
-
-                xPos++;
+            for (int i = 0; i < piles.Count; i++) {
+                double partialFlake = piles[i] - Double.Truncate(piles[i]);
+                char flake = Snowflake.FlakeModels[(int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length)];
             }
-            //Update the old pile list for comparisons. 
-            oldPiles = new List<double>(piles);
+
+            return buffer;
         }
 
         /// <summary>
@@ -97,9 +115,9 @@ namespace ConsoleSnowSim {
             int yPos = Console.WindowHeight-1;
             int yLimit;
 
-            if (Erase)
+            /*if (Erase)
                 yLimit = Console.WindowHeight - ((int)Math.Ceiling(oldPiles[xPos]) + 1);
-            else
+            else*/
                 yLimit = Console.WindowHeight - (int)Math.Ceiling(piles[xPos]);
 
             while (yPos >= yLimit) {
@@ -155,13 +173,11 @@ namespace ConsoleSnowSim {
         /// Used to update the snow pile lists if the screen gets resized.
         /// </summary>
         public void UpdateScreenSize() {
-            if (Console.WindowWidth - 1 > piles.Count)
-                for (int i = piles.Count; i < Console.WindowWidth - 1; i++)
+            if (SimManager.ScreenWidth - 1 > piles.Count) {
+                for (int i = piles.Count; i < SimManager.ScreenWidth- 1; i++)
                     piles.Add(0);
-            else
-                piles = new List<double>(piles.GetRange(0, Console.WindowWidth - 1));
-
-            oldPiles = new List<double>(piles);
+            } else 
+                piles.RemoveRange(SimManager.ScreenWidth - 1, piles.Count);
         }
     }
 }
