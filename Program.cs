@@ -58,7 +58,8 @@ namespace ConsoleSnowSim {
                     //flake.Tick(wind, pile.DepthAtFlake(flake));
                 //}
 
-                SimManager.TickAndDisplay();
+                SimManager.Tick();
+                SimManager.Display();
                 //tick++;
                 //System.Threading.Thread.Sleep(50); 
             }

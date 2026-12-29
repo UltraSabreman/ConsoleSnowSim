@@ -55,8 +55,9 @@ namespace ConsoleSnowSim {
             set {
                 //if We reached the bottom, reset to the top.
                 if ((int)Math.Round(value) >= (SimManager.ScreenHeight - depthAtFlake)) {
-                    //TODO: remove comment
-                    //layer = (short)(rng.Next(10, 255) % maxLayers); //Reshuffle layer
+                    //Reshuffle layer and weight
+                    layer = SimManager.RNG.Next(0, SimManager.MaxLayers + 1); 
+                    Weight = SimManager.RNG.Next(0, Snowflake.FlakeModels.Length);
                     ReachedBottom?.Invoke(this, EventArgs.Empty); //Trigger Bottom Event.
                     yPos = 0;
                 } else
@@ -93,14 +94,15 @@ namespace ConsoleSnowSim {
 
             //small slowdown for "fluffiness" 
             tickDescent -= 0.25 / (FlakeModels.Length - Weight);
+            if (tickDescent < 0) tickDescent = 0;
 
-            YPos += tickDescent;
+            YPos += tickDescent / 2;
 
             //if we have wind, apply it. Less force for background layers, more force for fluffy snowflakes
             if (WindForce != 0) {
-                double layerForce = (SimManager.MaxLayers+1 - (double)layer / SimManager.MaxLayers+1) * WindForce * 0.05;
-                double weightForce = (double)(Weight + 1) / (FlakeModels.Count() + 1) / 2 * WindForce ;
-                double magic = layerForce + weightForce;
+                double layerForce = (SimManager.MaxLayers+1 - (double)layer / SimManager.MaxLayers+1) * 0.07;
+                double weightForce = (double)(Weight + 1) / (FlakeModels.Count() + 1) / 2 ;
+                double magic = (layerForce + weightForce) * WindForce;
                 XPos += magic;
             }
 

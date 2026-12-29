@@ -7,9 +7,11 @@ namespace ConsoleSnowSim {
         
         static private DateTime lastChecked = new();
         static private DateTime lastDraw = new();
+        static private DateTime lastTick = new();
         static private int checkIntervalS = 1;
-        //TODO: Decouple ticks from drawing. Needed?
+
         static private int fps = 30;
+        static private int tps = 30;
 
         static private int screenWidth = 0;
         static private int screenHeight = 0;
@@ -50,18 +52,31 @@ namespace ConsoleSnowSim {
             flakes.Add(flake);
         }
 
-        static public void TickAndDisplay() {
+        static public void AddPile(SnowPile pile) {
+            piles.Add(pile);
+        }
+
+        static public void Tick() {
+             DateTime now = DateTime.Now;
+
+            if ((now - lastTick).TotalMilliseconds > (1000 / tps)) {
+                lastTick = now;
+                
+                ComputeWind(); 
+                foreach (var flake in flakes)
+                    flake.Tick(wind);
+            }
+        }
+
+        static public void Display() {
             DateTime now = DateTime.Now;
 
             if ((now - lastDraw).TotalMilliseconds > (1000 / fps)) {
                 lastDraw = now;
                 UpdateScreeSize();
-                ComputeWind(); 
-
+                
                 Snowflake[ , ] grid = new Snowflake[screenHeight, screenWidth];
                 foreach (var flake in flakes) {
-                    //flake.Tick(wind, 1.0);
-                    flake.Tick(wind);
                     int x = flake.RoundXPos, y = flake.RoundYPos;
                     if (grid[y, x] is null || flake.Layer < grid[y, x].Layer)
                         grid[y, x] = flake;
@@ -91,7 +106,7 @@ namespace ConsoleSnowSim {
             if (wind == 0) {
                 if (RNG.Next(0, 100) == 99) {
                     maxWind = RNG.Next(-4, 5);
-                    windSpoolFactor = 0.05;// (double)rng.Next(1, 2)/10.0; //how quickly it should spool up.
+                    windSpoolFactor = Math.Clamp(RNG.NextDouble(), 0.1, 0.3) / 10; //how quickly it should spool up.
                 }
             }
             //if we're spooling wind, use the spool factor to increase strength every tick
