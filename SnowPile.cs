@@ -97,6 +97,35 @@ namespace ConsoleSnowSim {
                 Melt(numToMelt);
         }
 
+        public StringBuilder BufferFullPile() {
+            int startY = SimManager.ScreenHeight - MaxHeight;// + 1;
+            //Starts the cursour on the at the top of the pile, adding one for the smoothing layer.
+            StringBuilder buffer = new("\x1b[" + startY + ";0H");
+
+            //TODO: Extra THIQQ: Layer things propery so spaces dont over-ride previous layers with shit in them.
+            //TODO: correct for screen width changes somewhere here (or earlier).
+            //TODO: Add smoothing logic
+            for (int y = startY; y < SimManager.ScreenHeight; y++) {
+                for (int x = 0; x < SimManager.ScreenWidth; x++) {
+                    double diff = SimManager.ScreenHeight - y - piles[x];
+                    if (diff < 1 && diff > 0) {
+                        double partialFlake = piles[x] - Double.Truncate(piles[x]);
+                        int weight = (int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length);
+                    
+                        buffer.Append(SimManager.GetColoredChar(pileLayer, weight));
+                    } else if (diff < 0)
+                        buffer.Append(SimManager.GetColoredChar(pileLayer, 5));
+                    else 
+                        buffer.Append(' ');
+
+                }
+                if (y > SimManager.ScreenHeight - 1)
+                    buffer.Append('\n');
+            }
+
+            return buffer;
+        }
+
             /// <summary>
         /// Draws the last smoothing layer above the snow pile. Doesn't work to well but It's acceptable.
         /// </summary>

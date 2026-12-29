@@ -37,16 +37,8 @@ namespace ConsoleSnowSim {
 
         public string ColoredModelString {
             get {
-                return GetColoredChar(layer, Weight);
+                return SimManager.GetColoredChar(layer, Weight);
             }
-        }
-
-        public static string GetColoredChar(int l = 0, int w = 0) {
-            double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
-            int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
-            // Actual ascii escape needed for the RGB.
-            string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
-            return colorSeq + Snowflake.FlakeModels[w];
         }
 
         public double XPos {

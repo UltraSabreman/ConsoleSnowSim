@@ -18,9 +18,7 @@ namespace ConsoleSnowSim {
         static private double wind = 0;
         static private double maxWind = 0;
         static private double windSpoolFactor = 0;
-
-        static private int maxPileHight = 0;
-
+    
         private static readonly int maxLayers = 5;
 
 
@@ -58,7 +56,13 @@ namespace ConsoleSnowSim {
                 AddFlake(tempFlake);
             }
         }
-
+        public static string GetColoredChar(int l = 0, int w = 0) {
+            double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
+            int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
+            // Actual ascii escape needed for the RGB.
+            string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
+            return colorSeq + Snowflake.FlakeModels[w];
+        }
         static private void UpdateScreeSize() {
             DateTime now = DateTime.Now;
             if ((now - lastChecked).TotalSeconds > checkIntervalS) {
@@ -90,14 +94,9 @@ namespace ConsoleSnowSim {
                 foreach (var flake in flakes)
                     flake.Tick(wind);
 
-                int maxHight = 0;
-                foreach (SnowPile pile in piles) {
+               
+                foreach (SnowPile pile in piles)
                     pile.MeltIfEnough();
-                    if (pile.MaxHeight > maxHight)
-                        maxHight = pile.MaxHeight;
-                }
-
-                maxPileHight = maxHight;
             }
         }
 
@@ -118,54 +117,22 @@ namespace ConsoleSnowSim {
                 StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
-
-                        //TODO: Add smoothing line code over all piles.
-
-                        //Pile code.
-                        bool drawFlake = true;
-                        double spaceToBottom = ScreenHeight - y;
-                        if (spaceToBottom <= maxPileHight) {
-                            double heightAtx = 0;
-                            int layerAtx = 0;
-                            for (int l = 0; l < maxLayers; l++) {
-                                if (heightAtx < piles[l][x]) {
-                                    heightAtx = piles[l][x];
-                                    layerAtx = l;
-                                }
-                            }    
-
-                            if (heightAtx - spaceToBottom > 0) {
-                                if (heightAtx - spaceToBottom <= 1) {
-                                    double partialFlake = piles[layerAtx][x] - Double.Truncate(piles[layerAtx][x]);
-                                    int weight = (int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length);
-                                    
-                                    screenBuffer.Append(Snowflake.GetColoredChar(layerAtx, weight));
-                                    drawFlake = false;
-                                } else {
-                                    screenBuffer.Append(Snowflake.GetColoredChar(layerAtx, 5));
-                                    drawFlake = false;
-                                }
-                            }
-                        }
-
-                        //Only draw a snowflake if it's not being coverd by a pile.
-                        if (drawFlake) {
-                            //checks if it's null, and creates a temp flake variable.
-                            //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
-                            if (grid[y, x] is { } flake) 
-                                screenBuffer.Append(flake.ColoredModelString);
-                            else
-                                screenBuffer.Append(' ');
-                        }
-
+                        //checks if it's null, and creates a temp flake variable.
+                        //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
+                        if (grid[y, x] is { } flake) 
+                            screenBuffer.Append(flake.ColoredModelString);
+                        else
+                            screenBuffer.Append(' ');
                     }
                     if (y < screenHeight - 1)
                         screenBuffer.Append('\n');
-                        
                 }
 
                 Console.Clear();
                 Console.Write(screenBuffer.ToString());
+
+                for (int i = piles.Count - 1; i >= 0; i--) 
+                    Console.Write(piles[i].BufferFullPile());
             }
         }
 
