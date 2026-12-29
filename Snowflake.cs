@@ -15,8 +15,6 @@ namespace ConsoleSnowSim {
         private double xPos = 0;
         private double yPos = 0;
 
-        private double depthAtFlake = 0;
-
         /// <summary>
         /// Fired when the flake reaches the bottom of the screen.
         /// </summary>
@@ -39,12 +37,16 @@ namespace ConsoleSnowSim {
 
         public string ColoredModelString {
             get {
-                double layerColor = (double)((double)(SimManager.MaxLayers - layer) / SimManager.MaxLayers) * 255;
-                int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
-                // Actual ascii escape needed for the RGB.
-                string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
-                return colorSeq + Model;
+                return GetColoredChar(layer, Weight);
             }
+        }
+
+        public static string GetColoredChar(int l = 0, int w = 0) {
+            double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
+            int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
+            // Actual ascii escape needed for the RGB.
+            string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
+            return colorSeq + Snowflake.FlakeModels[w];
         }
 
         public double XPos {
@@ -54,10 +56,11 @@ namespace ConsoleSnowSim {
         public double YPos {
             set {
                 //if We reached the bottom, reset to the top.
-                if ((int)Math.Round(value) >= (SimManager.ScreenHeight - depthAtFlake)) {
+                if ((int)Math.Round(value) >= (SimManager.ScreenHeight - SimManager.GetSnowDepthAtX(RoundXPos, layer))) {
                     //Reshuffle layer and weight
-                    layer = SimManager.RNG.Next(0, SimManager.MaxLayers + 1); 
-                    Weight = SimManager.RNG.Next(0, Snowflake.FlakeModels.Length);
+                    //TODO: TO change layer here we need to hook the correct snow pile again....
+                    //layer = SimManager.RNG.Next(0, SimManager.MaxLayers); 
+                    Weight = SimManager.RNG.Next(0, FlakeModels.Length);
                     ReachedBottom?.Invoke(this, EventArgs.Empty); //Trigger Bottom Event.
                     yPos = 0;
                 } else

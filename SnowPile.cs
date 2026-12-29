@@ -4,7 +4,7 @@ using System.Text;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
-        public static readonly int FlakesBeforeMelt = 10;
+        public static readonly int FlakesBeforeMelt = 500000000;
         private List<double> piles = new();
         private readonly int pileLayer;
         private int flakesAdded = 0;
@@ -17,7 +17,7 @@ namespace ConsoleSnowSim {
         /// </summary>
         public SnowPile(int Layer = 0) {
             pileLayer = Layer;
-            for (int i = 0; i < SimManager.ScreenWidth - 1; i++)
+            for (int i = 0; i < SimManager.ScreenWidth; i++)
                 piles.Add(0);
         }
 
@@ -36,9 +36,7 @@ namespace ConsoleSnowSim {
             int pos = toAdd.RoundXPos;
 
             //The amount each flake fills up a slot is based on it's characters and the total amount of possible characters  
-
-            //Devision by 4 is temporary untill multi-layered piles are in.
-            piles[pos] += (double)toAdd.Weight / Snowflake.FlakeModels.Length /4;
+            piles[pos] += (double)toAdd.Weight / Snowflake.FlakeModels.Length;
 
             //Roll-off code. We don't want any one pile to build like a tower, so we distribute it if it gets too tall.
             //This code also wraps around the edges of the screen like everything else.
@@ -89,53 +87,17 @@ namespace ConsoleSnowSim {
             } 
         }
 
+        public double this[int i] {
+            get => piles[i];
+            set => piles[i] = value;
+        }
+
         public void MeltIfEnough(int numToMelt = 1) {
             if (flakesAdded >= FlakesBeforeMelt)
                 Melt(numToMelt);
         }
 
-        public StringBuilder BufferForDisplay() {
-            StringBuilder buffer = new();
-
-            for (int i = 0; i < piles.Count; i++) {
-                double partialFlake = piles[i] - Double.Truncate(piles[i]);
-                char flake = Snowflake.FlakeModels[(int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length)];
-            }
-
-            return buffer;
-        }
-
-        /// <summary>
-        /// Draws a snow pile at the specified pos. If Erase is set, will go one more up to over-ride the "smooth" layer.
-        /// </summary>
-        /// <param name="xPos">X Position of the pile</param>
-        /// <param name="Erase">Should the pile be erased?</param>
-        private int DrawPile(int xPos, bool Erase = false) {
-            Console.CursorLeft = xPos;
-            int yPos = Console.WindowHeight-1;
-            int yLimit;
-
-            /*if (Erase)
-                yLimit = Console.WindowHeight - ((int)Math.Ceiling(oldPiles[xPos]) + 1);
-            else*/
-                yLimit = Console.WindowHeight - (int)Math.Ceiling(piles[xPos]);
-
-            while (yPos >= yLimit) {
-                Console.CursorTop = yPos;
-                if (yPos == yLimit) {
-                    double partialFlake = piles[xPos] - Double.Truncate(piles[xPos]);
-                    char flake = Snowflake.FlakeModels[(int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length)];
-                    PrintLayerdChar(flake);
-                } else
-                    PrintLayerdChar(Snowflake.FlakeModels[^1]);
-                Console.CursorLeft -= 1;
-                yPos--;
-            }
-                    
-            return yPos;
-        }
-
-        /// <summary>
+            /// <summary>
         /// Draws the last smoothing layer above the snow pile. Doesn't work to well but It's acceptable.
         /// </summary>
         /// <param name="TopOfPile">The Y layer of the top-most piece of snow pile</param>

@@ -52,7 +52,7 @@ namespace ConsoleSnowSim {
 
                 //Hook into each flakes "reach bottom" event so we can add them to the snow pile.
                 tempFlake.ReachedBottom += (o, e) => {
-                    piles[i%MaxLayers].AddFlake(o as Snowflake);
+                    piles[(o as Snowflake).Layer].AddFlake(o as Snowflake);
                 };
 
                 AddFlake(tempFlake);
@@ -74,6 +74,10 @@ namespace ConsoleSnowSim {
 
         static public void AddPile(SnowPile pile) {
             piles.Add(pile);
+        }
+
+        static public double GetSnowDepthAtX(int x, int layer = 0) {
+            return piles[layer][x];
         }
 
         static public void Tick() {
@@ -114,17 +118,50 @@ namespace ConsoleSnowSim {
                 StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
-                        //TODO: render pilies on th same loop as the flakes
 
-                        //checks if it's null, and creates a temp flake variable.
-                        //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
-                        if (grid[y, x] is { } flake) 
-                            screenBuffer.Append(flake.ColoredModelString);
-                        else
-                            screenBuffer.Append(' ');
+                        //TODO: Add smoothing line code over all piles.
+
+                        //Pile code.
+                        bool drawFlake = true;
+                        double spaceToBottom = ScreenHeight - y;
+                        if (spaceToBottom <= maxPileHight) {
+                            double heightAtx = 0;
+                            int layerAtx = 0;
+                            for (int l = 0; l < maxLayers; l++) {
+                                if (heightAtx < piles[l][x]) {
+                                    heightAtx = piles[l][x];
+                                    layerAtx = l;
+                                }
+                            }    
+
+                            if (heightAtx - spaceToBottom > 0) {
+                                if (heightAtx - spaceToBottom <= 1) {
+                                    double partialFlake = piles[layerAtx][x] - Double.Truncate(piles[layerAtx][x]);
+                                    int weight = (int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length);
+                                    
+                                    screenBuffer.Append(Snowflake.GetColoredChar(layerAtx, weight));
+                                    drawFlake = false;
+                                } else {
+                                    screenBuffer.Append(Snowflake.GetColoredChar(layerAtx, 5));
+                                    drawFlake = false;
+                                }
+                            }
+                        }
+
+                        //Only draw a snowflake if it's not being coverd by a pile.
+                        if (drawFlake) {
+                            //checks if it's null, and creates a temp flake variable.
+                            //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
+                            if (grid[y, x] is { } flake) 
+                                screenBuffer.Append(flake.ColoredModelString);
+                            else
+                                screenBuffer.Append(' ');
+                        }
+
                     }
                     if (y < screenHeight - 1)
                         screenBuffer.Append('\n');
+                        
                 }
 
                 Console.Clear();
