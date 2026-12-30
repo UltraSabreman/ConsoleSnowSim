@@ -23,7 +23,7 @@ namespace ConsoleSnowSim {
         /// <summary>
         /// Fluffiniess of the snowflake, based on the avaliable characters. 
         /// </summary>
-        public int Weight { set; get; } = 0;
+        public int HowFluffy { set; get; } = 0;
 
         public int Layer { get => layer; }
 
@@ -31,14 +31,13 @@ namespace ConsoleSnowSim {
         public int RoundXPos => (int)Math.Round(xPos) % (SimManager.ScreenWidth - 2);
         public int RoundYPos => (int)Math.Round(yPos) % (SimManager.ScreenHeight - 1);
 
-        public char Model {
-            get => FlakeModels[Weight];
-        }
-
         public string ColoredModelString {
             get {
-                return SimManager.GetColoredChar(layer, Weight);
+                return SimManager.GetLayerColoredFlake(layer, HowFluffy);
             }
+        }
+        public char ModelChar {
+            get => Snowflake.FlakeModels[HowFluffy];
         }
 
         public double XPos {
@@ -49,11 +48,11 @@ namespace ConsoleSnowSim {
             set {
                 //if We reached the bottom, reset to the top.
                 if ((int)Math.Round(value) >= (SimManager.ScreenHeight - SimManager.GetSnowDepthAtX(RoundXPos, layer))) {
-                    //Reshuffle layer and weight
-                    //TODO: TO change layer here we need to hook the correct snow pile again....
-                    //layer = SimManager.RNG.Next(0, SimManager.MaxLayers); 
-                    Weight = SimManager.RNG.Next(0, FlakeModels.Length);
-                    ReachedBottom?.Invoke(this, EventArgs.Empty); //Trigger Bottom Event.
+                    //Reshuffle layer and weight.
+                    SimManager.AddFlakeToPile(this);
+
+                    layer = SimManager.RNG.Next(0, SimManager.MaxLayers); 
+                    HowFluffy = SimManager.RNG.Next(0, FlakeModels.Length);
                     yPos = 0;
                 } else
                     yPos = value;
@@ -72,7 +71,7 @@ namespace ConsoleSnowSim {
             XPos = x == -1 ? SimManager.RNG.Next(0, SimManager.ScreenWidth - 1) : x;
             YPos = y == -1 ? SimManager.RNG.Next(0, SimManager.ScreenHeight) : y;
             layer = l == -1 ? SimManager.RNG.Next(0, SimManager.MaxLayers) : l;
-            Weight = w == -1 ? SimManager.RNG.Next(0, FlakeModels.Length) : w;
+            HowFluffy = w == -1 ? SimManager.RNG.Next(0, FlakeModels.Length) : w;
         }
 
 
@@ -88,7 +87,7 @@ namespace ConsoleSnowSim {
             tickDescent -= layerSlowdown;
 
             //small slowdown for "fluffiness" 
-            tickDescent -= 0.25 / (FlakeModels.Length - Weight);
+            tickDescent -= 0.25 / (FlakeModels.Length - HowFluffy);
             if (tickDescent < 0) tickDescent = 0;
 
             YPos += tickDescent / 2;
@@ -96,7 +95,7 @@ namespace ConsoleSnowSim {
             //if we have wind, apply it. Less force for background layers, more force for fluffy snowflakes
             if (WindForce != 0) {
                 double layerForce = (SimManager.MaxLayers+1 - (double)layer / SimManager.MaxLayers+1) * 0.07;
-                double weightForce = (double)(Weight + 1) / (FlakeModels.Count() + 1) / 2 ;
+                double weightForce = (double)(HowFluffy + 1) / (FlakeModels.Count() + 1) / 2 ;
                 double magic = (layerForce + weightForce) * WindForce;
                 XPos += magic;
             }

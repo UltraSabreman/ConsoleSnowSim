@@ -41,28 +41,26 @@ namespace ConsoleSnowSim {
             UpdateScreeSize();
 
             for (int i = 0; i < MaxLayers; i++)
-                piles.Add(new SnowPile(i));       
+                piles.Add(new SnowPile(i));        
 
             for (int i = 0; i < ScreenWidth; i++) {
-                //Snowflake tempFlake = new Snowflake(i, i%5, i%5, i%Snowflake.FlakeModels.Length);
                 Snowflake tempFlake = new Snowflake(-1, -1, i%MaxLayers, i%Snowflake.FlakeModels.Length);
-
-
-                //Hook into each flakes "reach bottom" event so we can add them to the snow pile.
-                tempFlake.ReachedBottom += (o, e) => {
-                    piles[(o as Snowflake).Layer].AddFlake(o as Snowflake);
-                };
 
                 AddFlake(tempFlake);
             }
         }
-        public static string GetColoredChar(int l = 0, int w = 0) {
+        public static string GetLayerColoredString(int l = 0, char  c = ' ') {
             double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
             int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
             // Actual ascii escape needed for the RGB.
             string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
-            return colorSeq + Snowflake.FlakeModels[w];
+            return colorSeq + c;
         }
+
+        public static string GetLayerColoredFlake(int l = 0, int f = 0) {
+            return GetLayerColoredString(l, Snowflake.FlakeModels[f]);
+        }
+
         static private void UpdateScreeSize() {
             DateTime now = DateTime.Now;
             if ((now - lastChecked).TotalSeconds > checkIntervalS) {
@@ -81,7 +79,11 @@ namespace ConsoleSnowSim {
         }
 
         static public double GetSnowDepthAtX(int x, int layer = 0) {
-            return piles[layer][x];
+            return piles[layer].GetHeightAtX(x);
+        }
+
+        static public void AddFlakeToPile(Snowflake flake) {
+            piles[flake.Layer].AddFlake(flake);
         }
 
         static public void Tick() {
@@ -107,32 +109,51 @@ namespace ConsoleSnowSim {
                 lastDraw = now;
                 UpdateScreeSize();
                 
-                Snowflake[ , ] grid = new Snowflake[screenHeight, screenWidth];
+                Snowflake[ , ] flakeGrid = new Snowflake[screenHeight, screenWidth];
                 foreach (var flake in flakes) {
                     int x = flake.RoundXPos, y = flake.RoundYPos;
-                    if (grid[y, x] is null || flake.Layer < grid[y, x].Layer)
-                        grid[y, x] = flake;
+                    if (flakeGrid[y, x] is null || flake.Layer < flakeGrid[y, x].Layer)
+                        flakeGrid[y, x] = flake;
                 }
+
+                List<char[,]> pileGrids = new();
+                foreach (SnowPile p in piles)
+                   pileGrids.Add(p.PrintToGrid());
+                
 
                 StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
-                        //checks if it's null, and creates a temp flake variable.
-                        //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
-                        if (grid[y, x] is { } flake) 
-                            screenBuffer.Append(flake.ColoredModelString);
-                        else
-                            screenBuffer.Append(' ');
+                        bool drawPile = false;
+                        char pileChar = '?';
+                        int closestLayer = 0;
+                        for (int i = 0; i < pileGrids.Count; i++) {
+                            if (pileGrids[i][y,x] != ' ') {
+                                drawPile = true;
+                                closestLayer = i;
+                                pileChar = pileGrids[i][y,x];
+                            }
+                        }
+                        
+                        if (drawPile) {
+                            screenBuffer.Append(SimManager.GetLayerColoredString(closestLayer, pileChar));
+                        } else {
+                            //checks if it's null, and creates a temp flake variable.
+                            //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
+                            if (flakeGrid[y, x] is { } flake) 
+                                screenBuffer.Append(flake.ColoredModelString);
+                            else
+                                screenBuffer.Append(' ');
+                        }
+
                     }
-                    if (y < screenHeight - 1)
-                        screenBuffer.Append('\n');
+                    if (y < screenHeight - 1) {
+                       screenBuffer.Append('\n');
+                    }
                 }
 
-                Console.Clear();
+                Console.Clear();;
                 Console.Write(screenBuffer.ToString());
-
-                for (int i = piles.Count - 1; i >= 0; i--) 
-                    Console.Write(piles[i].BufferFullPile());
             }
         }
 

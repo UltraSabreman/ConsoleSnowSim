@@ -1,174 +1,158 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
-        public static readonly int FlakesBeforeMelt = 500000000;
-        private List<double> piles = new();
-        private readonly int pileLayer;
+        public static readonly int FlakeMeltInterval = 500;
+        public static readonly int ErrosionMaxDif = 2;
+        public int Layer { get; private set; }
+        public List<List<Snowflake>> AllFlakes { get; private set; } = new();
+
         private int flakesAdded = 0;
 
-        private int maxIndex = 0;
-        public int MaxHeight { get; private set; }
-
-        /// <summary>
-        /// Creates a screen-sized pile with 0 snow
-        /// </summary>
-        public SnowPile(int Layer = 0) {
-            pileLayer = Layer;
-            for (int i = 0; i < SimManager.ScreenWidth; i++)
-                piles.Add(0);
+        public SnowPile(int layer) {
+            Layer = layer;
+            Resize();
         }
 
-        /// <summary>
-        /// Gets the snow depth at a flakes position. Used to figure out when to stop drawing flakes.
-        /// </summary>
-        /// <param name="flake">The flake to check</param>
-        /// <returns>Snow depth</returns>
-        public double DepthAtFlake(Snowflake flake) => piles[flake.RoundXPos] + 1;
+        //TODO: FIX Recursive loope with adding and setting pos..
+        public void AddFlake(Snowflake toAdd, bool errode = false) {
+            int x = toAdd.RoundXPos;
 
-        /// <summary>
-        /// "Adds" a snowflake to the pile.
-        /// </summary>
-        /// <param name="toAdd">Snowflake to add</param>
-        public void AddFlake(Snowflake toAdd) {
-            int pos = toAdd.RoundXPos;
+            if (AllFlakes[x].Count > 0) {
+                Snowflake oldFlake = AllFlakes[x].Last();
+                var temp = combineFlakes(oldFlake, toAdd);
 
-            //The amount each flake fills up a slot is based on it's characters and the total amount of possible characters  
-            piles[pos] += (double)toAdd.Weight / Snowflake.FlakeModels.Length;
+                if (temp.Count == 2)
+                    AllFlakes[x][AllFlakes[x].Count-1] = temp[0];
 
-            //Roll-off code. We don't want any one pile to build like a tower, so we distribute it if it gets too tall.
-            //This code also wraps around the edges of the screen like everything else.
-            int lPos = pos != 0 ? pos - 1 : piles.Count - 1;
-            int rPos = pos != SimManager.ScreenWidth - 2 ? pos + 1 : 0;
+                AllFlakes[x].Add(temp.Last());
+            } else 
+                AllFlakes[x].Add(toAdd);
 
-            double ldif = piles[pos] - piles[lPos];
-            double rdif = piles[pos] - piles[rPos];
-
-            if (ldif > 2) {
-                piles[pos] -= ldif - 2;
-                piles[lPos] += ldif - 2;
-            }
-            if (rdif > 2) {
-                piles[pos] -= rdif - 2;
-                piles[pos] += rdif - 2;
-            }
-
-            flakesAdded ++;
-
-            if (piles[pos] > MaxHeight) {
-                MaxHeight = (int)Math.Ceiling(piles[pos]);
-                maxIndex = pos;
-            }
+            if (!errode)
+                flakesAdded++;
         }
 
-        /// <summary>
-        /// Melts one layer from one pile randomly. Seems to keep up fairly well with a standard terminal size
-        /// </summary>
-        public void Melt(int numToMelt = 1) {
-            int ind = SimManager.RNG.Next(0, piles.Count);
+        public void Errode(int x) {
 
-            if (piles[ind] - numToMelt > 0)
-                piles[ind] -= numToMelt;
-            else 
-                piles[ind] = 0;
+            int l = x - 1 < 0 ? SimManager.ScreenWidth - 1 : x - 1;
+            int r = x + 1 >= SimManager.ScreenWidth ? 0 : x + 1;
+            int lDif = AllFlakes[x].Count - AllFlakes[l].Count;
+            int rDif = AllFlakes[x].Count - AllFlakes[r].Count;
 
-            if (ind == maxIndex) {
-                int h = 0, mi = 0;
-                for (int i = 0 ; i < piles.Count; i++) {
-                    if (piles[i] > h) {
-                        h = (int)Math.Ceiling(piles[i]);
-                        mi = i;
-                    }
+            if (lDif >= ErrosionMaxDif || rDif >= ErrosionMaxDif) {
+                Snowflake f1 = AllFlakes[x].Last();
+
+                if (lDif >= ErrosionMaxDif && rDif < ErrosionMaxDif) {
+                    f1.XPos -= 1;
+                } else if (rDif >= ErrosionMaxDif && lDif < ErrosionMaxDif) {
+                    f1.XPos += 1;
+                } else if (rDif >= ErrosionMaxDif && lDif >= ErrosionMaxDif) {
+                    int rng = SimManager.RNG.Next(0, 2);
+                    f1.XPos += rng == 0 ? -1 : 1;
                 }
-                maxIndex = mi;
-                MaxHeight = h;
+                                
+                AllFlakes[x].RemoveAt(AllFlakes[x].Count);
+                AddFlake(f1, true);
+            } else if (lDif <= -ErrosionMaxDif || rDif <= -ErrosionMaxDif) {
+                bool left = false;
+                
+                if (lDif <= -ErrosionMaxDif && rDif > ErrosionMaxDif)
+                    left = true;
+                else if (rDif <= -ErrosionMaxDif && lDif > ErrosionMaxDif)
+                    left = false;
+                else if (rDif <= -ErrosionMaxDif && lDif <= -ErrosionMaxDif)
+                    left = SimManager.RNG.Next(0, 2) == 0;
+                
+
+                Snowflake f1 = null;
+                if (left) {
+                    f1 = AllFlakes[l].Last();
+                    f1.XPos += 1;
+                    AllFlakes[l].RemoveAt(AllFlakes[l].Count);
+                } else {
+                    f1 = AllFlakes[r].Last();
+                    f1.XPos -= 1;
+                    AllFlakes[r].RemoveAt(AllFlakes[r].Count);
+                }
+                                
+                AddFlake(f1, true);
+            }
+        }
+
+        public char[ , ] PrintToGrid() {
+            char[ , ] grid = new char [SimManager.ScreenHeight, SimManager.ScreenWidth];
+
+            for (int y = 0; y < SimManager.ScreenHeight; y++) {
+                for (int x = 0; x < SimManager.ScreenWidth; x++) {
+                    int listY = SimManager.ScreenHeight - y;
+                    if (listY < AllFlakes[x].Count && AllFlakes[x][listY] is {} flake)
+                        grid[y,x] = flake.ModelChar;
+                    else
+                        grid[y,x] = ' ';
+                }
+            }
+
+            return grid;
+        }
+
+        public void MeltIfEnough() {
+            if (flakesAdded < FlakeMeltInterval) return;
+
+            int pileToMelt = SimManager.RNG.Next(0, AllFlakes.Count);
+
+            AllFlakes[pileToMelt].RemoveAt(0);
+
+            //Errode(pileToMelt);
+        }
+
+        private List<Snowflake> combineFlakes (Snowflake one, Snowflake two) {
+            List<Snowflake> flakes = new();
+            if (one.HowFluffy + two.HowFluffy < Snowflake.FlakeModels.Length) {
+                one.HowFluffy += two.HowFluffy;
+                flakes.Add(one);
+                return flakes;
+            } else {
+                int diff = one.HowFluffy + two.HowFluffy - Snowflake.FlakeModels.Length;
+                one.HowFluffy = Snowflake.FlakeModels.Length - 1;
+                two.YPos = one.YPos - 1;
+                two.HowFluffy = diff;
+                flakes.Add(one);
+                flakes.Add(two);
+                return flakes;
             } 
         }
 
-        public double this[int i] {
-            get => piles[i];
-            set => piles[i] = value;
+        public bool IsFlakeInPile(Snowflake flake) {
+            return IsFlakeAtPos(flake.RoundXPos, flake.RoundYPos);
         }
 
-        public void MeltIfEnough(int numToMelt = 1) {
-            if (flakesAdded >= FlakesBeforeMelt)
-                Melt(numToMelt);
+        public bool IsFlakeAtPos(int x, int y) {
+            if (y >= SimManager.ScreenHeight || y < 0 || x >= SimManager.ScreenWidth || x < 0)
+                return false;
+
+            return AllFlakes[x][y] is not null;
         }
 
-        public StringBuilder BufferFullPile() {
-            int startY = SimManager.ScreenHeight - MaxHeight;// + 1;
-            //Starts the cursour on the at the top of the pile, adding one for the smoothing layer.
-            StringBuilder buffer = new("\x1b[" + startY + ";0H");
+        public int GetHeightAtX(int x) {
+            return AllFlakes[x].Count;
+        }
 
-            //TODO: Extra THIQQ: Layer things propery so spaces dont over-ride previous layers with shit in them.
-            //TODO: correct for screen width changes somewhere here (or earlier).
-            //TODO: Add smoothing logic
-            for (int y = startY; y < SimManager.ScreenHeight; y++) {
-                for (int x = 0; x < SimManager.ScreenWidth; x++) {
-                    double diff = SimManager.ScreenHeight - y - piles[x];
-                    if (diff < 1 && diff > 0) {
-                        double partialFlake = piles[x] - Double.Truncate(piles[x]);
-                        int weight = (int)Double.Truncate(partialFlake * Snowflake.FlakeModels.Length);
-                    
-                        buffer.Append(SimManager.GetColoredChar(pileLayer, weight));
-                    } else if (diff < 0)
-                        buffer.Append(SimManager.GetColoredChar(pileLayer, 5));
-                    else 
-                        buffer.Append(' ');
+        public void Resize() {
+            int newHeight = SimManager.ScreenHeight;
+            int newWidth = SimManager.ScreenWidth;
+            
+            if (newWidth < AllFlakes.Count)
+                AllFlakes.RemoveRange(newWidth, AllFlakes.Count - newWidth);
+            while (AllFlakes.Count < newWidth)
+                AllFlakes.Add(new List<Snowflake>());
 
-                }
-                if (y > SimManager.ScreenHeight - 1)
-                    buffer.Append('\n');
+            foreach (var col in AllFlakes) {
+                if (newHeight < col.Count)
+                    col.RemoveRange(newHeight, col.Count - newHeight);
             }
-
-            return buffer;
-        }
-
-            /// <summary>
-        /// Draws the last smoothing layer above the snow pile. Doesn't work to well but It's acceptable.
-        /// </summary>
-        /// <param name="TopOfPile">The Y layer of the top-most piece of snow pile</param>
-        /// <param name="Pos">The X position of the snow pile</param>
-        private void DrawSmoothingLayer(int TopOfPile, int Pos) {
-            Console.CursorTop = TopOfPile;
-
-            //Here we get the heights of left, current, and right snow pile. This wraps around the screen.
-            int lHight = (int)Math.Ceiling(Pos != 0 ? piles[Pos - 1] : piles[^1]);
-            int cHight = (int)Math.Ceiling(piles[Pos]);
-            int rHight = (int)Math.Ceiling(Pos != Console.WindowWidth - 2 ? piles[Pos + 1] : piles[Console.WindowWidth - 2]);
-
-            //And the logic to determine which symbol to draw. The only time we don't draw an _ symbol, is if it's a 
-            //Through, or there's a higher level to the left/right.
-            if (cHight < rHight && cHight < lHight)
-                PrintLayerdChar('V');
-            else if (cHight < rHight)
-                PrintLayerdChar('/');
-            else if (cHight < lHight)
-                PrintLayerdChar('\\');
-            else
-                PrintLayerdChar('_');
-        }
-
-        /// <summary>
-        /// Draws a char at the correct layer. Will be used in the future for multi-layerd piles.
-        /// </summary>
-        /// <param name="ToPrint"></param>
-        private void PrintLayerdChar(char ToPrint) {
-            var layer = (short)((5 / pileLayer) * 255);
-            Console.Write("\x1b[38;2;" + layer + ";" + layer + ";" + layer + "m" + ToPrint);
-        }
-
-        /// <summary>
-        /// Used to update the snow pile lists if the screen gets resized.
-        /// </summary>
-        public void UpdateScreenSize() {
-            if (SimManager.ScreenWidth - 1 > piles.Count) {
-                for (int i = piles.Count; i < SimManager.ScreenWidth- 1; i++)
-                    piles.Add(0);
-            } else 
-                piles.RemoveRange(SimManager.ScreenWidth - 1, piles.Count);
         }
     }
 }
