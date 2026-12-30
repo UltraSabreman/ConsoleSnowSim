@@ -24,12 +24,14 @@ namespace ConsoleSnowSim {
                 Snowflake oldFlake = AllFlakes[x].Last();
                 var temp = combineFlakes(oldFlake, toAdd);
 
-                if (temp.Count == 2)
-                    AllFlakes[x][AllFlakes[x].Count-1] = temp[0];
+                AllFlakes[x][AllFlakes[x].Count-1] = temp[0];
 
-                AllFlakes[x].Add(temp.Last());
+                if (temp.Count == 2)
+                    AllFlakes[x].Add(temp[1]);
             } else 
                 AllFlakes[x].Add(toAdd);
+
+            //Errode(x);
 
             if (!errode)
                 flakesAdded++;
@@ -101,11 +103,19 @@ namespace ConsoleSnowSim {
         public void MeltIfEnough() {
             if (flakesAdded < FlakeMeltInterval) return;
 
-            int pileToMelt = SimManager.RNG.Next(0, AllFlakes.Count);
+            List<int> ind = new();
+            for (int i = 0; i < AllFlakes.Count; i++)
+                if (AllFlakes[i].Count > 0) 
+                    ind.Add(i);
 
-            AllFlakes[pileToMelt].RemoveAt(0);
+            
+            if (ind.Count > 0) {
+                int pileToMelt = SimManager.RNG.Next(0, ind.Count);
+            
+                AllFlakes[ind[pileToMelt]].RemoveAt(0);
 
-            //Errode(pileToMelt);
+                Errode(ind[pileToMelt]);
+            }
         }
 
         private List<Snowflake> combineFlakes (Snowflake one, Snowflake two) {
@@ -117,7 +127,7 @@ namespace ConsoleSnowSim {
             } else {
                 int diff = one.HowFluffy + two.HowFluffy - Snowflake.FlakeModels.Length;
                 one.HowFluffy = Snowflake.FlakeModels.Length - 1;
-                two.YPos = one.YPos - 1;
+                two.RawY -= 1;
                 two.HowFluffy = diff;
                 flakes.Add(one);
                 flakes.Add(two);

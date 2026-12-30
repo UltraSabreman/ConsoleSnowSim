@@ -14,12 +14,6 @@ namespace ConsoleSnowSim {
 
         private double xPos = 0;
         private double yPos = 0;
-
-        /// <summary>
-        /// Fired when the flake reaches the bottom of the screen.
-        /// </summary>
-        public event EventHandler ReachedBottom;
-
         /// <summary>
         /// Fluffiniess of the snowflake, based on the avaliable characters. 
         /// </summary>
@@ -60,6 +54,11 @@ namespace ConsoleSnowSim {
             get => yPos;
         }
 
+        public double RawY {
+            get => yPos;
+            set => yPos = value;
+        }
+
         /// <summary>
         /// Initiate a snowflake with random values unless parameters are passed
         /// </summary>
@@ -69,7 +68,7 @@ namespace ConsoleSnowSim {
         /// <param name="w">Weight, 0-4</param>
         public Snowflake(int x = -1, int y = -1, int l = -1, int w = -1) {
             XPos = x == -1 ? SimManager.RNG.Next(0, SimManager.ScreenWidth - 1) : x;
-            YPos = y == -1 ? SimManager.RNG.Next(0, SimManager.ScreenHeight) : y;
+            yPos = y == -1 ? SimManager.RNG.Next(0, SimManager.ScreenHeight) : y;
             layer = l == -1 ? SimManager.RNG.Next(0, SimManager.MaxLayers) : l;
             HowFluffy = w == -1 ? SimManager.RNG.Next(0, FlakeModels.Length) : w;
         }

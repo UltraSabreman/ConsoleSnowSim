@@ -19,7 +19,7 @@ namespace ConsoleSnowSim {
         static private double maxWind = 0;
         static private double windSpoolFactor = 0;
     
-        private static readonly int maxLayers = 5;
+        private static readonly int maxLayers = 1;
 
 
         static public readonly Random RNG = new();
