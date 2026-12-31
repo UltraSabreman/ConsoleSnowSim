@@ -120,18 +120,22 @@ namespace ConsoleSnowSim {
                         flakeGrid[y, x] = flake;
                 }
 
-                List<char[,]> pileGrids = new();
+                // x Layers of Piles
+                /* List<char[,]> pileGrids = new();
                 foreach (SnowPile p in piles)
-                   pileGrids.Add(p.PrintToGrid());
+                   pileGrids.Add(p.PrintToGrid()); */
                 
+                //Single Pile Only
+                char[,] pileGrid = piles[0].PrintToGrid();
 
                 StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
-                        bool drawPile = false;
+                        // x Layers of Piles
+                       /*  bool drawPile = false;
                         char pileChar = '?';
                         int closestLayer = 0;
-                        for (int i = 0; i < pileGrids.Count; i++) {
+                        for (int i = pileGrids.Count - 1; i >= 0; i--) {
                             if (pileGrids[i][y,x] != ' ') {
                                 drawPile = true;
                                 closestLayer = i;
@@ -140,7 +144,11 @@ namespace ConsoleSnowSim {
                         }
                         
                         if (drawPile) {
-                            screenBuffer.Append(GetLayerColoredString(closestLayer, pileChar));
+                            screenBuffer.Append(GetLayerColoredString(closestLayer, pileChar)); */
+                    
+                        //Single Pile Only
+                        if (pileGrid[y,x] != ' ') {
+                            screenBuffer.Append(GetLayerColoredString(piles[0].Layer, pileGrid[y,x]));
                         } else {
                             //checks if it's null, and creates a temp flake variable.
                             //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0

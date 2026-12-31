@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
-        public static readonly int FlakeMeltInterval = 50;
+        public static readonly int FlakeMeltInterval = 50 / SimManager.MaxLayers;
         public static readonly int ErrosionMaxDif = 3;
         public int Layer { get; private set; }
         public List<List<Snowflake>> AllFlakes { get; private set; } = new();
@@ -109,11 +109,31 @@ namespace ConsoleSnowSim {
 
             for (int y = 0; y < SimManager.ScreenHeight; y++) {
                 for (int x = 0; x < SimManager.ScreenWidth; x++) {
-                    int listY = SimManager.ScreenHeight - y;
+                    int listY = SimManager.ScreenHeight - y - 1;
+                    char gridC = '?';
+
                     if (listY < AllFlakes[x].Count && AllFlakes[x][listY] is {} flake)
-                        grid[y,x] = flake.ModelChar;
-                    else
-                        grid[y,x] = ' ';
+                        gridC = flake.ModelChar;
+                    else if (listY == AllFlakes[x].Count) {
+                        int l = x - 1 < 0 ? SimManager.ScreenWidth - 1 : x - 1;
+                        int r = x + 1 >= SimManager.ScreenWidth ? 0 : x + 1;
+                        int CountL = AllFlakes[l].Count, CountX = AllFlakes[x].Count, CountR = AllFlakes[r].Count;
+
+                        
+                        if(CountL > CountX && CountX < CountR)
+                            gridC = 'V'; //If you wanna convert to string/rune you can do 🯘
+                        else if (CountL < CountX && CountX > CountR)
+                            gridC = '^'; //If you wanna convert to string/rune you can do 🯚
+                        else if (CountL <= CountX && CountX < CountR)
+                            gridC = '/';
+                        else if (CountL > CountX && CountX >= CountR)
+                            gridC = '\\';
+                        else //if(CountL == CountX && CountX == CountR)
+                            gridC = '_';
+                    } else
+                        gridC = ' ';
+
+                    grid[y,x] = gridC;
                 }
             }
 
