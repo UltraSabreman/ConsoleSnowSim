@@ -19,7 +19,7 @@ namespace ConsoleSnowSim {
         static private double maxWind = 0;
         static private double windSpoolFactor = 0;
     
-        private static readonly int maxLayers = 1;
+        private static readonly int maxLayers = 5;
 
 
         static public readonly Random RNG = new();
@@ -50,11 +50,15 @@ namespace ConsoleSnowSim {
             }
         }
         public static string GetLayerColoredString(int l = 0, char  c = ' ') {
-            double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
-            int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
-            // Actual ascii escape needed for the RGB.
-            string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
-            return colorSeq + c;
+            if (l >= 0) {
+                double layerColor = (double)((double)(SimManager.MaxLayers - l) / SimManager.MaxLayers) * 255;
+                int flakeColor = (int)Math.Round(Math.Clamp(layerColor, 100, 255));
+                // Actual ascii escape needed for the RGB.
+                string colorSeq =  "\x1b[38;2;" + flakeColor + ";" + flakeColor + ";" + flakeColor + "m";
+                return colorSeq + c;
+            } else {
+                return  "\x1b[38;2;" + 255 + ";" + 0 + ";" + 0 + "m" + c;
+            }
         }
 
         public static string GetLayerColoredFlake(int l = 0, int f = 0) {
@@ -136,7 +140,7 @@ namespace ConsoleSnowSim {
                         }
                         
                         if (drawPile) {
-                            screenBuffer.Append(SimManager.GetLayerColoredString(closestLayer, pileChar));
+                            screenBuffer.Append(GetLayerColoredString(closestLayer, pileChar));
                         } else {
                             //checks if it's null, and creates a temp flake variable.
                             //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0

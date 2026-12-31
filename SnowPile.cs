@@ -4,8 +4,8 @@ using System.Linq;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
-        public static readonly int FlakeMeltInterval = 500;
-        public static readonly int ErrosionMaxDif = 2;
+        public static readonly int FlakeMeltInterval = 50;
+        public static readonly int ErrosionMaxDif = 3;
         public int Layer { get; private set; }
         public List<List<Snowflake>> AllFlakes { get; private set; } = new();
 
@@ -16,9 +16,16 @@ namespace ConsoleSnowSim {
             Resize();
         }
 
-        //TODO: FIX Recursive loope with adding and setting pos..
-        public void AddFlake(Snowflake toAdd, bool errode = false) {
+        public void AddFlake(Snowflake toAdd) {
+            flakesAdded++;
+            
+            AddFlakeRec(toAdd);
+        }
+
+        private void AddFlakeRec(Snowflake toAdd) {
             int x = toAdd.RoundXPos;
+            toAdd.RawY = SimManager.ScreenHeight - AllFlakes[x].Count-1;
+            
 
             if (AllFlakes[x].Count > 0) {
                 Snowflake oldFlake = AllFlakes[x].Last();
@@ -31,14 +38,27 @@ namespace ConsoleSnowSim {
             } else 
                 AllFlakes[x].Add(toAdd);
 
-            //Errode(x);
+            while (AllFlakes[x].Count >= SimManager.ScreenWidth)
+                AllFlakes[x].RemoveAt(AllFlakes[x].Count - 1);
 
-            if (!errode)
-                flakesAdded++;
+            Errode(x);
+        }
+        private List<Snowflake> combineFlakes (Snowflake one, Snowflake two) {
+            List<Snowflake> flakes = new();
+            if (one.HowFluffy + two.HowFluffy < Snowflake.FlakeModels.Length) {
+                one.HowFluffy += two.HowFluffy;
+                flakes.Add(one);
+            } else {
+                int diff = one.HowFluffy + two.HowFluffy - Snowflake.FlakeModels.Length;
+                one.HowFluffy = Snowflake.FlakeModels.Length - 1;
+                two.HowFluffy = diff;
+                flakes.Add(one);
+                flakes.Add(two);
+            } 
+            return flakes;
         }
 
         public void Errode(int x) {
-
             int l = x - 1 < 0 ? SimManager.ScreenWidth - 1 : x - 1;
             int r = x + 1 >= SimManager.ScreenWidth ? 0 : x + 1;
             int lDif = AllFlakes[x].Count - AllFlakes[l].Count;
@@ -56,14 +76,14 @@ namespace ConsoleSnowSim {
                     f1.XPos += rng == 0 ? -1 : 1;
                 }
                                 
-                AllFlakes[x].RemoveAt(AllFlakes[x].Count);
-                AddFlake(f1, true);
+                AllFlakes[x].RemoveAt(AllFlakes[x].Count - 1);
+                AddFlakeRec(f1);
             } else if (lDif <= -ErrosionMaxDif || rDif <= -ErrosionMaxDif) {
                 bool left = false;
                 
-                if (lDif <= -ErrosionMaxDif && rDif > ErrosionMaxDif)
+                if (lDif <= -ErrosionMaxDif && rDif > -ErrosionMaxDif)
                     left = true;
-                else if (rDif <= -ErrosionMaxDif && lDif > ErrosionMaxDif)
+                else if (rDif <= -ErrosionMaxDif && lDif > -ErrosionMaxDif)
                     left = false;
                 else if (rDif <= -ErrosionMaxDif && lDif <= -ErrosionMaxDif)
                     left = SimManager.RNG.Next(0, 2) == 0;
@@ -73,14 +93,14 @@ namespace ConsoleSnowSim {
                 if (left) {
                     f1 = AllFlakes[l].Last();
                     f1.XPos += 1;
-                    AllFlakes[l].RemoveAt(AllFlakes[l].Count);
+                    AllFlakes[l].RemoveAt(AllFlakes[l].Count - 1);
                 } else {
                     f1 = AllFlakes[r].Last();
                     f1.XPos -= 1;
-                    AllFlakes[r].RemoveAt(AllFlakes[r].Count);
+                    AllFlakes[r].RemoveAt(AllFlakes[r].Count - 1);
                 }
                                 
-                AddFlake(f1, true);
+                AddFlakeRec(f1);
             }
         }
 
@@ -116,24 +136,10 @@ namespace ConsoleSnowSim {
 
                 Errode(ind[pileToMelt]);
             }
+
+            flakesAdded = 0;
         }
 
-        private List<Snowflake> combineFlakes (Snowflake one, Snowflake two) {
-            List<Snowflake> flakes = new();
-            if (one.HowFluffy + two.HowFluffy < Snowflake.FlakeModels.Length) {
-                one.HowFluffy += two.HowFluffy;
-                flakes.Add(one);
-                return flakes;
-            } else {
-                int diff = one.HowFluffy + two.HowFluffy - Snowflake.FlakeModels.Length;
-                one.HowFluffy = Snowflake.FlakeModels.Length - 1;
-                two.RawY -= 1;
-                two.HowFluffy = diff;
-                flakes.Add(one);
-                flakes.Add(two);
-                return flakes;
-            } 
-        }
 
         public bool IsFlakeInPile(Snowflake flake) {
             return IsFlakeAtPos(flake.RoundXPos, flake.RoundYPos);
