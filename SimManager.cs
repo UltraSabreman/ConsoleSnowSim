@@ -12,6 +12,8 @@ namespace ConsoleSnowSim {
         static private int fps = 30;
         static private int tps = 30;
 
+        static public readonly bool SinglePileOnly = true;
+
         static private int screenWidth = 0;
         static private int screenHeight = 0;
 
@@ -68,9 +70,17 @@ namespace ConsoleSnowSim {
         static private void UpdateScreeSize() {
             DateTime now = DateTime.Now;
             if ((now - lastChecked).TotalSeconds > checkIntervalS) {
+                foreach (var p in piles)
+                    p.Resize();
+
                 lastChecked = now;
-                screenHeight = Console.WindowHeight;
-                screenWidth = Console.WindowWidth;
+
+                if (screenHeight != Console.WindowHeight || screenWidth != Console.WindowWidth) {
+                    Console.Clear();
+
+                    screenHeight = Console.WindowHeight;
+                    screenWidth = Console.WindowWidth;
+                }
             }
         }
 
@@ -83,11 +93,17 @@ namespace ConsoleSnowSim {
         }
 
         static public double GetSnowDepthAtX(int x, int layer = 0) {
-            return piles[layer].GetHeightAtX(x);
+            if (!SinglePileOnly)
+                return piles[layer].GetHeightAtX(x);
+            else
+                return piles[0].GetHeightAtX(x);
         }
 
         static public void AddFlakeToPile(Snowflake flake) {
-            piles[flake.Layer].AddFlake(flake);
+            if (!SinglePileOnly)
+                piles[flake.Layer].AddFlake(flake);
+            else
+                piles[0].AddFlake(flake);
         }
 
         static public void Tick() {
@@ -108,7 +124,7 @@ namespace ConsoleSnowSim {
 
         static public void Display() {
             DateTime now = DateTime.Now;
-
+            
             if ((now - lastDraw).TotalMilliseconds > (1000 / fps)) {
                 lastDraw = now;
                 UpdateScreeSize();
@@ -120,41 +136,55 @@ namespace ConsoleSnowSim {
                         flakeGrid[y, x] = flake;
                 }
 
-                // x Layers of Piles
-                /* List<char[,]> pileGrids = new();
-                foreach (SnowPile p in piles)
-                   pileGrids.Add(p.PrintToGrid()); */
-                
-                //Single Pile Only
-                char[,] pileGrid = piles[0].PrintToGrid();
+                List<char[,]> pileGrids = new();
+                if (!SinglePileOnly) {
+                    foreach (SnowPile p in piles)
+                        pileGrids.Add(p.PrintToGrid());
+                } else
+                    pileGrids.Add(piles[0].PrintToGrid());
+            
 
-                StringBuilder screenBuffer = new StringBuilder();//("\x1b[H");   // cursor to top left
+                int oldLayer = -1;
+                StringBuilder screenBuffer = new StringBuilder("\x1b[H");   // cursor to top left, used instead of screen clear every frame
                 for (int y = 0; y < ScreenHeight; y++) {
                     for (int x = 0; x < ScreenWidth; x++) {
-                        // x Layers of Piles
-                       /*  bool drawPile = false;
+                        bool drawPile = false;
                         char pileChar = '?';
-                        int closestLayer = 0;
-                        for (int i = pileGrids.Count - 1; i >= 0; i--) {
-                            if (pileGrids[i][y,x] != ' ') {
+                        int pileLayer = 0;
+                        
+                        if (!SinglePileOnly) {
+                            for (int i = pileGrids.Count - 1; i >= 0; i--) {
+                                if (pileGrids[i][y,x] != ' ') {
+                                    drawPile = true;
+                                    pileLayer = i;
+                                    pileChar = pileGrids[i][y,x];
+                                }
+                            }
+                        } else {
+                            if (pileGrids[0][y,x] != ' ') {
                                 drawPile = true;
-                                closestLayer = i;
-                                pileChar = pileGrids[i][y,x];
+                                pileLayer = 0;
+                                pileChar = pileGrids[0][y,x];
                             }
                         }
                         
                         if (drawPile) {
-                            screenBuffer.Append(GetLayerColoredString(closestLayer, pileChar)); */
-                    
-                        //Single Pile Only
-                        if (pileGrid[y,x] != ' ') {
-                            screenBuffer.Append(GetLayerColoredString(piles[0].Layer, pileGrid[y,x]));
+                            if (oldLayer != pileLayer) {
+                                screenBuffer.Append(GetLayerColoredString(pileLayer, pileChar));
+                                oldLayer = pileLayer;
+                            } else
+                                screenBuffer.Append(pileChar);
                         } else {
                             //checks if it's null, and creates a temp flake variable.
                             //can add condition to {} such as {Layer: 0} so we'd only get a flake on layer 0
-                            if (flakeGrid[y, x] is { } flake) 
-                                screenBuffer.Append(flake.ColoredModelString);
-                            else
+                            if (flakeGrid[y, x] is { } flake) {
+                                if (oldLayer != flake.Layer) {
+                                    screenBuffer.Append(flake.ColoredModelString);
+                                    oldLayer = flake.Layer;
+                                } else 
+                                    screenBuffer.Append(flake.ModelChar);
+
+                            } else
                                 screenBuffer.Append(' ');
                         }
 
@@ -164,7 +194,6 @@ namespace ConsoleSnowSim {
                     }
                 }
 
-                Console.Clear();;
                 Console.Write(screenBuffer.ToString());
             }
         }

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ConsoleSnowSim {
     internal class SnowPile {
-        public static readonly int FlakeMeltInterval = 50 / SimManager.MaxLayers;
+        public static readonly int FlakeMeltInterval = 50 / (SimManager.SinglePileOnly ? SimManager.MaxLayers : 1);
         public static readonly int ErrosionMaxDif = 3;
         public int Layer { get; private set; }
         public List<List<Snowflake>> AllFlakes { get; private set; } = new();
@@ -18,7 +18,7 @@ namespace ConsoleSnowSim {
 
         public void AddFlake(Snowflake toAdd) {
             flakesAdded++;
-            
+
             AddFlakeRec(toAdd);
         }
 
@@ -38,7 +38,7 @@ namespace ConsoleSnowSim {
             } else 
                 AllFlakes[x].Add(toAdd);
 
-            while (AllFlakes[x].Count >= SimManager.ScreenWidth)
+            while (AllFlakes[x].Count >= SimManager.ScreenHeight)
                 AllFlakes[x].RemoveAt(AllFlakes[x].Count - 1);
 
             Errode(x);
@@ -68,12 +68,15 @@ namespace ConsoleSnowSim {
                 Snowflake f1 = AllFlakes[x].Last();
 
                 if (lDif >= ErrosionMaxDif && rDif < ErrosionMaxDif) {
-                    f1.XPos -= 1;
+                    f1.RawX = l;
                 } else if (rDif >= ErrosionMaxDif && lDif < ErrosionMaxDif) {
-                    f1.XPos += 1;
+                    f1.RawX = r;
                 } else if (rDif >= ErrosionMaxDif && lDif >= ErrosionMaxDif) {
                     int rng = SimManager.RNG.Next(0, 2);
-                    f1.XPos += rng == 0 ? -1 : 1;
+                    if (rng == 0)
+                        f1.RawX = l;
+                    else
+                        f1.RawX = r;
                 }
                                 
                 AllFlakes[x].RemoveAt(AllFlakes[x].Count - 1);
@@ -92,11 +95,11 @@ namespace ConsoleSnowSim {
                 Snowflake f1 = null;
                 if (left) {
                     f1 = AllFlakes[l].Last();
-                    f1.XPos += 1;
+                    f1.RawX = x;
                     AllFlakes[l].RemoveAt(AllFlakes[l].Count - 1);
                 } else {
                     f1 = AllFlakes[r].Last();
-                    f1.XPos -= 1;
+                    f1.RawX = x;
                     AllFlakes[r].RemoveAt(AllFlakes[r].Count - 1);
                 }
                                 
@@ -158,18 +161,6 @@ namespace ConsoleSnowSim {
             }
 
             flakesAdded = 0;
-        }
-
-
-        public bool IsFlakeInPile(Snowflake flake) {
-            return IsFlakeAtPos(flake.RoundXPos, flake.RoundYPos);
-        }
-
-        public bool IsFlakeAtPos(int x, int y) {
-            if (y >= SimManager.ScreenHeight || y < 0 || x >= SimManager.ScreenWidth || x < 0)
-                return false;
-
-            return AllFlakes[x][y] is not null;
         }
 
         public int GetHeightAtX(int x) {

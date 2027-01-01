@@ -1,12 +1,5 @@
 using System;
 using System.Linq;
-using System.Linq.Expressions;
-
-//TODO: Make snow piles multi-layer
-//TODO: Make some static variables to eliminate the "magic numbers" throughout the code. 
-//TODO: Cleanup Code
-//TODO: More efficent drawing?
-// Write all flakes and piles to string, then write string. 
 
 namespace ConsoleSnowSim {
     class Snowflake {
@@ -23,8 +16,8 @@ namespace ConsoleSnowSim {
         public int Layer { get => layer; }
 
         //These are used by the console so i don't have to keep rounding values in code. This also keeps flakes on screen.
-        public int RoundXPos => (int)(Math.Round(xPos) % (SimManager.ScreenWidth - 2));
-        public int RoundYPos => (int)(Math.Round(yPos) % (SimManager.ScreenHeight - 1));
+        public int RoundXPos => (int)(Math.Round(xPos) % SimManager.ScreenWidth);
+        public int RoundYPos => (int)(Math.Round(yPos) % SimManager.ScreenHeight);
 
         public string ColoredModelString {
             get {
@@ -77,6 +70,11 @@ namespace ConsoleSnowSim {
             set => yPos = value;
         }
 
+        public double RawX {
+            get => xPos;
+            set => xPos = value;
+        }
+
         /// <summary>
         /// Initiate a snowflake with random values unless parameters are passed
         /// </summary>
@@ -107,7 +105,7 @@ namespace ConsoleSnowSim {
         public void Tick(double WindForce = 0, double depth = 0) {
             //if we have wind, apply it. Less force for background layers, more force for fluffy snowflakes
             if (WindForce != 0) {
-                double layerForce = (SimManager.MaxLayers+1 - (double)layer / SimManager.MaxLayers+1) * 0.07;
+                double layerForce = ((SimManager.MaxLayers + 1 - (double)layer) / (SimManager.MaxLayers + 1)) * 0.07;
                 double weightForce = (double)(HowFluffy + 1) / (FlakeModels.Count() + 1) / 2 ;
                 double magic = (layerForce + weightForce) * WindForce;
                 XPos += magic;
