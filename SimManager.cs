@@ -70,9 +70,6 @@ namespace ConsoleSnowSim {
         static private void UpdateScreeSize() {
             DateTime now = DateTime.Now;
             if ((now - lastChecked).TotalSeconds > checkIntervalS) {
-                foreach (var p in piles)
-                    p.Resize();
-
                 lastChecked = now;
 
                 if (screenHeight != Console.WindowHeight || screenWidth != Console.WindowWidth) {
@@ -80,6 +77,9 @@ namespace ConsoleSnowSim {
 
                     screenHeight = Console.WindowHeight;
                     screenWidth = Console.WindowWidth;
+
+                    foreach (var p in piles)
+                        p.Resize();
                 }
             }
         }
